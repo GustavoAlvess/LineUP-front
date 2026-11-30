@@ -3,6 +3,6 @@
 // DEMO: true usa dados falsos em memória (útil para apresentar sem backend).
 //       Também dá para ativar abrindo a página com ?demo na URL.
 window.LINEUP_CONFIG = {
-  API_URL: 'http://localhost:3000',
+  API_URL: 'https://lineup-api-4uep.onrender.com',
   DEMO: new URLSearchParams(location.search).has('demo'),
 };
