@@ -24,7 +24,8 @@ Contas de teste (senha `12345678`): `participante@lineup.com`, `organizador@line
 | `#/painel` | ORGANIZADOR | Meus eventos |
 | `#/painel/novo` | ORGANIZADOR | Criar evento (nasce como rascunho) |
 | `#/painel/evento/:id/{geral,lotes,programacao,relatorio}` | ORGANIZADOR | Editar/publicar/excluir, criar lotes e atrações, relatório |
-| `#/checkin` | ORGANIZADOR, EQUIPE | Validação de ingresso digitando o token ou lendo NFC (Web NFC) |
+| `#/checkin` | ORGANIZADOR, EQUIPE | Envio do token digitado ou lido por NFC |
+| `#/monitor` | ORGANIZADOR, EQUIPE | Resultado da leitura em tempo real |
 
 ## Estrutura
 
@@ -45,3 +46,11 @@ js/pages/*.js          uma página por arquivo
   então no painel os lotes/atrações de um **rascunho** só aparecem depois de publicar.
 - Não existe rota para listar favoritos; o front guarda localmente quais itens o usuário marcou.
 - Web NFC só funciona no Chrome para Android e em HTTPS (ou localhost).
+
+### Operação na portaria
+
+1. Entre com a mesma conta de organizador ou equipe no celular e no computador.
+2. No computador, abra `#/monitor`, informe o ponto de acesso e clique em **Conectar**. Use **Tela cheia** se quiser ocultar os controles do navegador.
+3. No celular, abra `#/checkin`, informe o mesmo ponto de acesso e ative **Ler NFC**. Também é possível digitar ou colar o código do ingresso.
+
+Quando a API processa uma leitura, o celular exibe **Leitura enviada**. O monitor mostra o resultado por quatro segundos. Em `?demo`, o monitor funciona entre abas do mesmo navegador e origem.

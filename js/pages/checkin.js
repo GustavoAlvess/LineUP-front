@@ -1,115 +1,114 @@
-// Check-in (organizador e equipe): valida o token NFC do ingresso
+// Leitor de ingressos da portaria, com envio manual ou por Web NFC.
 LU.pages.checkin = (el) => {
   const nfcSuportado = 'NDEFReader' in window;
-  const plataforma = (() => {
-    const ua = navigator.userAgent;
-    const so = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'macOS' : 'Linux';
-    return `Web · ${so}`;
-  })();
-  const historico = [];
-  let leitor = null;
+  const ua = navigator.userAgent;
+  const so = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'macOS' : 'Linux';
+  let leitor;
+  let enviando = false;
 
   el.innerHTML = `
-  <section class="container page narrow">
-    <div class="page-head"><div><span class="eyebrow">Portaria</span><h1>Check-in</h1></div></div>
-    <div class="checkin-grid">
+    <section class="container page narrow">
+      <div class="page-head"><div><span class="eyebrow">Portaria</span><h1>Leitor de ingressos</h1></div></div>
       <div class="block">
-        <form id="form-checkin" novalidate>
+        <form>
           <label class="field"><span>Ponto de acesso</span>
             <input name="ponto" required maxlength="150" placeholder="Ex.: Portão A" value="${LU.esc(localStorage.getItem('lineup_ponto') || '')}"></label>
           <label class="field"><span>Código do ingresso (token NFC)</span>
             <input name="token" required autocomplete="off" spellcheck="false" placeholder="Cole ou aproxime a tag NFC" class="mono"></label>
           <div class="checkin-actions">
-            ${nfcSuportado ? '<button type="button" class="btn btn-ghost" id="btn-nfc">📶 Ler NFC</button>' : ''}
-            <button class="btn btn-primary grow" type="submit">Validar entrada</button>
+            ${nfcSuportado ? '<button type="button" class="btn btn-ghost" id="btn-nfc">Ler NFC</button>' : ''}
+            <button class="btn btn-primary grow" type="submit">Enviar leitura</button>
           </div>
-          ${nfcSuportado ? '' : '<p class="muted small">Leitura NFC disponível no Chrome para Android. Aqui, digite ou cole o código.</p>'}
+          ${nfcSuportado ? '' : '<p class="muted small">Use o Chrome para Android para ler por NFC. Você também pode digitar ou colar o código.</p>'}
+          <p class="muted small checkin-feedback" role="status"></p>
         </form>
       </div>
-      <div class="result idle" id="resultado">
-        <div class="result-icon">⌁</div>
-        <strong>Aguardando leitura</strong>
-        <span>Aproxime ou digite o código do ingresso</span>
-      </div>
-    </div>
-    <div class="block">
-      <h2>Leituras desta sessão</h2>
-      <div id="historico"><p class="muted">Nenhuma leitura ainda.</p></div>
-    </div>
-  </section>`;
+    </section>`;
 
   const form = el.querySelector('form');
-  const resultado = el.querySelector('#resultado');
+  const pontoInput = form.elements.ponto;
+  const tokenInput = form.elements.token;
+  const feedback = form.querySelector('[role=status]');
+  const enviar = form.querySelector('[type=submit]');
 
-  const mostrar = (tipo, titulo, texto) => {
-    const icones = { ok: '✓', warn: '!', err: '✕' };
-    resultado.className = `result ${tipo}`;
-    resultado.innerHTML = `<div class="result-icon">${icones[tipo]}</div><strong>${LU.esc(titulo)}</strong><span>${LU.esc(texto)}</span>`;
-    if (navigator.vibrate) navigator.vibrate(tipo === 'ok' ? 80 : [60, 60, 60]);
-  };
-
-  const renderHistorico = () => {
-    el.querySelector('#historico').innerHTML = historico.length
-      ? `<ul class="history">${historico.map((h) => `
-        <li><span class="badge badge-${h.tipo}">${LU.esc(h.titulo)}</span>
-          <code>${LU.esc(h.token.slice(0, 10))}…</code><span class="muted">${LU.esc(h.ponto)}</span>
-          <span class="muted">${LU.fmtHora(h.em)}</span></li>`).join('')}</ul>`
-      : '<p class="muted">Nenhuma leitura ainda.</p>';
-  };
-
-  const validar = async () => {
-    const ponto = form.ponto.value.trim();
-    const token = form.token.value.trim();
-    if (!ponto) { form.ponto.focus(); LU.toast('Informe o ponto de acesso.', 'err'); return; }
-    if (!token) { form.token.focus(); return; }
+  async function enviarLeitura(token) {
+    const ponto = pontoInput.value.trim();
+    if (enviando || !token) return;
+    if (!ponto) {
+      feedback.textContent = 'Informe o ponto de acesso.';
+      pontoInput.focus();
+      return;
+    }
     localStorage.setItem('lineup_ponto', ponto);
 
-    let tipo; let titulo; let texto;
+    enviando = true;
+    enviar.disabled = true;
+    feedback.textContent = 'Enviando…';
+    let processada = false;
     try {
-      await LU.carregando(form.querySelector('[type=submit]'), () => LU.api.validarCheckin({
-        token_nfc: token, nome_ponto_acesso: ponto, plataforma_dispositivo: plataforma,
-      }));
-      [tipo, titulo, texto] = ['ok', 'Entrada liberada', `Check-in registrado em ${ponto}.`];
+      await LU.api.validarCheckin({
+        token_nfc: token, nome_ponto_acesso: ponto, plataforma_dispositivo: `Web · ${so}`,
+      });
+      processada = true;
     } catch (erro) {
-      if (erro.status === 400 && /utilizado/i.test(erro.message)) {
-        [tipo, titulo, texto] = ['warn', 'Ingresso já utilizado', erro.message];
-      } else if (erro.status === 404) {
-        [tipo, titulo, texto] = ['err', 'Ingresso inválido', 'Código não encontrado ou cancelado.'];
-      } else {
-        [tipo, titulo, texto] = ['err', 'Erro na validação', erro.message];
+      processada = erro.leituraProcessada;
+      if (!processada) {
+        feedback.textContent = erro.status === 401
+          ? 'Sessão expirada. Entre novamente.'
+          : 'Não foi possível confirmar o envio. Verifique a conexão e a sessão.';
       }
+    } finally {
+      enviando = false;
+      enviar.disabled = false;
     }
-    mostrar(tipo, titulo, texto);
-    historico.unshift({ tipo, titulo, token, ponto, em: new Date() });
-    renderHistorico();
-    form.token.value = '';
-    form.token.focus();
-  };
+    if (processada && form.isConnected) {
+      feedback.textContent = 'Leitura enviada';
+      navigator.vibrate?.(60);
+      if (tokenInput.value.trim() === token) tokenInput.value = '';
+    }
+  }
 
-  form.addEventListener('submit', (e) => { e.preventDefault(); validar(); });
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    enviarLeitura(tokenInput.value.trim());
+  });
 
-  el.querySelector('#btn-nfc')?.addEventListener('click', async (e) => {
-    const b = e.currentTarget;
-    if (leitor) { leitor.abort(); leitor = null; b.textContent = '📶 Ler NFC'; return; }
+  el.querySelector('#btn-nfc')?.addEventListener('click', async (event) => {
+    const botao = event.currentTarget;
+    if (leitor) {
+      leitor.abort();
+      leitor = null;
+      botao.textContent = 'Ler NFC';
+      return;
+    }
+    if (!pontoInput.value.trim()) {
+      pontoInput.reportValidity();
+      return;
+    }
+
+    const sessao = new AbortController();
+    leitor = sessao;
     try {
-      leitor = new AbortController();
       const ndef = new window.NDEFReader();
-      await ndef.scan({ signal: leitor.signal });
-      b.textContent = '■ Parar leitura';
-      LU.toast('Leitor NFC ativo. Aproxime o ingresso.', 'info');
       ndef.onreading = ({ message }) => {
+        if (sessao.signal.aborted || enviando) return;
         const registro = message.records.find((r) => r.recordType === 'text');
         if (!registro) return;
-        form.token.value = new TextDecoder(registro.encoding || 'utf-8').decode(registro.data).trim();
-        validar();
+        const token = new TextDecoder(registro.encoding || 'utf-8').decode(registro.data).trim();
+        enviarLeitura(token);
       };
+      ndef.onreadingerror = () => { feedback.textContent = 'Não foi possível ler a tag NFC.'; };
+      await ndef.scan({ signal: sessao.signal });
+      if (sessao.signal.aborted) return;
+      botao.textContent = 'Parar leitura';
+      feedback.textContent = 'Leitor NFC ativo. Aproxime o ingresso.';
     } catch (erro) {
+      if (sessao.signal.aborted) return;
       leitor = null;
-      LU.toast(`NFC: ${erro.message}`, 'err');
+      feedback.textContent = `NFC: ${erro.message}`;
     }
   });
 
-  // Ao sair da página, desliga o leitor NFC
   window.addEventListener('hashchange', () => leitor?.abort(), { once: true });
-  form[form.ponto.value ? 'token' : 'ponto'].focus();
+  (pontoInput.value ? tokenInput : pontoInput).focus();
 };

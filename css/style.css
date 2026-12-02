@@ -359,34 +359,8 @@ h2.sub { display: flex; align-items: center; gap: .6rem; margin: 2rem 0 1rem; }
 .sales-row .bar { margin: .35rem 0 .2rem; }
 
 /* ===== Check-in ===== */
-.checkin-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem; }
-.checkin-grid .block { margin: 0; }
 .checkin-actions { display: flex; gap: .6rem; }
 .checkin-actions + p { margin-top: .75rem; }
-.result {
-  border-radius: var(--radius); border: 1px solid var(--line); background: var(--card);
-  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  padding: 2rem 1.5rem; gap: .4rem; transition: background .25s, border-color .25s;
-}
-.result-icon {
-  width: 76px; height: 76px; border-radius: 50%; display: grid; place-items: center;
-  font-size: 2.2rem; font-weight: 800; background: var(--card-2); margin-bottom: .6rem;
-}
-.result strong { font-family: var(--font-display); font-size: 1.5rem; }
-.result span { color: var(--muted); font-size: .92rem; }
-.result.ok { background: rgba(61,220,151,.1); border-color: var(--ok); }
-.result.ok .result-icon { background: var(--ok); color: #062a1a; animation: pop .3s; }
-.result.warn { background: rgba(255,181,71,.1); border-color: var(--warn); }
-.result.warn .result-icon { background: var(--warn); color: #2a1a00; animation: pop .3s; }
-.result.err { background: rgba(255,92,108,.1); border-color: var(--err); }
-.result.err .result-icon { background: var(--err); color: #fff; animation: shake .35s; }
-@keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.1); } 100% { transform: scale(1); } }
-@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
-.history { list-style: none; }
-.history li { display: flex; align-items: center; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid var(--line); font-size: .9rem; flex-wrap: wrap; }
-.history li:last-child { border-bottom: 0; }
-.history code { font-family: var(--mono); font-size: .8rem; }
-
 /* ===== Modal / toast ===== */
 .modal-bg { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,.65); backdrop-filter: blur(4px); display: grid; place-items: center; padding: 1rem; animation: fade .15s; }
 .modal { position: relative; width: min(440px, 100%); background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 2rem; animation: up .2s; }
@@ -411,7 +385,7 @@ h2.sub { display: flex; align-items: center; gap: .6rem; margin: 2rem 0 1rem; }
 
 /* ===== Responsivo ===== */
 @media (max-width: 960px) {
-  .event-layout, .two-col, .checkin-grid { grid-template-columns: 1fr; }
+  .event-layout, .two-col { grid-template-columns: 1fr; }
   .sticky { position: static; }
   .stats { grid-template-columns: repeat(2, 1fr); }
   .ticket { grid-template-columns: 1fr; }
@@ -438,3 +412,47 @@ h2.sub { display: flex; align-items: center; gap: .6rem; margin: 2rem 0 1rem; }
   .hero-inner { padding-block: 3rem; }
   .toasts { left: 1rem; right: 1rem; bottom: 1rem; }
 }
+.checkin-feedback { min-height: 1.5em; }
+
+.monitor {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--bg);
+  color: #fff;
+}
+.monitor[data-estado="liberado"] { background: #0a663b; }
+.monitor[data-estado="negado"] { background: #9b202f; }
+.monitor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--bg);
+}
+.monitor-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .75rem;
+}
+.monitor-form .field { margin: 0; }
+.monitor-result {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  padding: 2rem 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.monitor-result h1 { font-size: clamp(2.25rem, 8vw, 7rem); line-height: 1.05; }
+.monitor-result p { font-size: clamp(1rem, 2.5vw, 2rem); }
+.monitor-icon { font-size: clamp(3rem, 10vw, 8rem); line-height: 1; }

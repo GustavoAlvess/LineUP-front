@@ -35,7 +35,9 @@ LU.api = {
         LU.auth.limpar();
         LU.renderNav();
       }
-      throw new ApiError(resposta.status, dados?.erro || `Erro ${resposta.status}`);
+      const erro = new ApiError(resposta.status, dados?.erro || `Erro ${resposta.status}`);
+      erro.leituraProcessada = resposta.headers.get('X-LineUP-Leitura-Processada') === '1';
+      throw erro;
     }
     return dados;
   },

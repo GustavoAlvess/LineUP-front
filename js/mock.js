@@ -1,6 +1,10 @@
 // Modo DEMO: simula a API LineUP em memória, com as mesmas regras do backend.
 // Contas de teste (senha 12345678):
 //   participante@lineup.com · organizador@lineup.com · equipe@lineup.com
+LU.abrirCanalCheckinDemo = (usuarioId, ponto) => new BroadcastChannel(
+  JSON.stringify(['lineup-checkin-demo', usuarioId, ponto.trim().toLowerCase()]),
+);
+
 LU.mock = (() => {
   const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
   const hex64 = () => Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
@@ -194,11 +198,22 @@ LU.mock = (() => {
       if (!b.token_nfc || !String(b.nome_ponto_acesso || '').trim()) erro(400, 'token_nfc e nome_ponto_acesso são obrigatórios.');
       const i = db.inscricoes.find((x) => x.tokenNfc === String(b.token_nfc).trim().toLowerCase());
       const reg = (resultado) => db.checkins.unshift({ id: uid(), eventoId: i?.eventoId || null, inscricaoId: i?.id || null, nomePontoAcesso: b.nome_ponto_acesso, plataformaDispositivo: b.plataforma_dispositivo, resultado, lidoEm: new Date().toISOString(), inscricao: i ? { usuario: db.usuarios.find((x) => x.id === i.usuarioId) } : null });
-      if (!i || i.status === 'CANCELADO') { reg('TOKEN_INVALIDO'); erro(404, 'Ingresso inválido.'); }
-      if (i.status === 'UTILIZADO') { reg('JA_UTILIZADO'); erro(400, 'Este ingresso já foi utilizado.'); }
+      const publicar = (resultado, mensagem) => {
+        const canal = LU.abrirCanalCheckinDemo(u.id, b.nome_ponto_acesso);
+        canal.postMessage({ liberado: resultado === 'SUCESSO', resultado, mensagem });
+        canal.close();
+      };
+      const negar = (status, resultado, mensagem) => {
+        reg(resultado);
+        publicar(resultado, mensagem);
+        throw Object.assign(new LU.ApiError(status, mensagem), { leituraProcessada: true });
+      };
+      if (!i || i.status === 'CANCELADO') negar(404, 'TOKEN_INVALIDO', 'Ingresso inválido.');
+      if (i.status === 'UTILIZADO') negar(400, 'JA_UTILIZADO', 'Este ingresso já foi utilizado.');
       i.status = 'UTILIZADO';
       i.checkinEm = new Date().toISOString();
       reg('SUCESSO');
+      publicar('SUCESSO', 'Check-in registrado.');
       return { resultado: 'SUCESSO', eventoId: i.eventoId };
     }],
     ['GET', /^\/relatorios\/([^/]+)$/, ([id], _, u) => {

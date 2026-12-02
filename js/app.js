@@ -9,6 +9,7 @@ const ROTAS = [
   { re: /^\/painel\/novo$/, page: 'eventoForm', perfis: ['ORGANIZADOR'] },
   { re: /^\/painel\/evento\/([^/]+)(?:\/(\w+))?$/, page: 'gerenciar', perfis: ['ORGANIZADOR'] },
   { re: /^\/checkin$/, page: 'checkin', perfis: ['ORGANIZADOR', 'EQUIPE'] },
+  { re: /^\/monitor$/, page: 'monitor', perfis: ['ORGANIZADOR', 'EQUIPE'] },
 ];
 
 LU.renderNav = () => {
@@ -17,6 +18,7 @@ LU.renderNav = () => {
   if (u?.perfil === 'PARTICIPANTE') links.push(['#/ingressos', 'Meus ingressos']);
   if (u?.perfil === 'ORGANIZADOR') links.push(['#/painel', 'Painel'], ['#/checkin', 'Check-in']);
   if (u?.perfil === 'EQUIPE') links.push(['#/checkin', 'Check-in']);
+  if (LU.auth.tem('ORGANIZADOR', 'EQUIPE')) links.push(['#/monitor', 'Monitor']);
 
   const atual = location.hash || '#/';
   document.getElementById('nav-links').innerHTML = links.map(([href, txt]) => {
