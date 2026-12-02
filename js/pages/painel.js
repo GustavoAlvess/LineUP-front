@@ -56,8 +56,18 @@ function formEvento(evento = {}) {
       <input name="dataInicio" type="datetime-local" required value="${LU.paraInputLocal(evento.dataInicio)}"></label>
     <label class="field"><span>Término *</span>
       <input name="dataFim" type="datetime-local" required value="${LU.paraInputLocal(evento.dataFim)}"></label>
-    <label class="field span-2"><span>URL do banner</span>
-      <input name="bannerUrl" type="url" maxlength="500" value="${LU.esc(evento.bannerUrl)}" placeholder="https://..."></label>
+    <fieldset class="event-cover-field span-2" data-capa-atual="${LU.esc(evento.bannerUrl)}">
+      <legend>Capa do evento</legend>
+      <label class="field"><span>Enviar do dispositivo</span>
+        <input name="capa" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="capa-ajuda">
+        <small id="capa-ajuda" class="muted">JPG, PNG ou WebP, até 5 MB.</small>
+      </label>
+      <label class="field"><span>Ou usar um link de imagem</span>
+        <input name="bannerUrl" type="url" maxlength="500" value="${LU.esc(/^https?:/i.test(evento.bannerUrl || '') ? evento.bannerUrl : '')}" placeholder="https://..."></label>
+      <img class="event-cover-preview" alt="Prévia da capa do evento" referrerpolicy="no-referrer" hidden>
+      <p class="muted small" data-capa-erro role="status"></p>
+      <button type="button" class="btn btn-ghost btn-sm" data-remover-capa hidden>Remover capa</button>
+    </fieldset>
     <label class="field span-2"><span>Descrição</span>
       <textarea name="descricao" rows="4" placeholder="Conte sobre o evento...">${LU.esc(evento.descricao)}</textarea></label>
     ${edicao ? `
@@ -71,7 +81,54 @@ function formEvento(evento = {}) {
   </form>`;
 }
 
-function lerFormEvento(form) {
+function configurarCapa(form) {
+  const campo = form.querySelector('[data-capa-atual]');
+  const arquivo = form.elements.capa;
+  const link = form.elements.bannerUrl;
+  const previa = campo.querySelector('img');
+  const erro = campo.querySelector('[data-capa-erro]');
+  const remover = campo.querySelector('[data-remover-capa]');
+  let urlLocal;
+
+  function atualizarPrevia() {
+    if (urlLocal) URL.revokeObjectURL(urlLocal);
+    urlLocal = arquivo.files[0] ? URL.createObjectURL(arquivo.files[0]) : null;
+    const url = urlLocal || LU.urlCapa(link.value.trim() ||
+      (link.dataset.alterado ? '' : campo.dataset.capaAtual));
+    erro.textContent = '';
+    previa.hidden = !url;
+    if (url) previa.src = url;
+    else previa.removeAttribute('src');
+    remover.hidden = !url && !link.value;
+  }
+
+  arquivo.addEventListener('change', atualizarPrevia);
+  link.addEventListener('input', () => {
+    link.dataset.alterado = '1';
+    arquivo.value = '';
+    atualizarPrevia();
+  });
+  remover.addEventListener('click', () => {
+    arquivo.value = '';
+    link.value = '';
+    link.dataset.alterado = '1';
+    atualizarPrevia();
+  });
+  previa.addEventListener('error', () => {
+    previa.hidden = true;
+    erro.textContent = 'Não foi possível abrir a imagem da capa.';
+  });
+  const liberarPrevia = () => {
+    if (urlLocal) URL.revokeObjectURL(urlLocal);
+    urlLocal = null;
+    window.removeEventListener('hashchange', liberarPrevia);
+  };
+  window.addEventListener('hashchange', liberarPrevia, { once: true });
+  atualizarPrevia();
+  return liberarPrevia;
+}
+
+async function lerFormEvento(form) {
   const d = LU.formDados(form);
   const dados = {
     titulo: d.titulo.trim(),
@@ -80,12 +137,36 @@ function lerFormEvento(form) {
     dataInicio: LU.deInputLocal(d.dataInicio),
     dataFim: LU.deInputLocal(d.dataFim),
     descricao: d.descricao.trim() || null,
-    bannerUrl: d.bannerUrl.trim() || null,
   };
   if (d.status) dados.status = d.status;
   if (!dados.titulo || !dados.categoria || !dados.local) throw new Error('Preencha título, categoria e local.');
   if (!dados.dataInicio || !dados.dataFim) throw new Error('Informe início e término.');
   if (new Date(dados.dataFim) <= new Date(dados.dataInicio)) throw new Error('O término deve ser depois do início.');
+  if (d.capa.name) {
+    if (!d.capa.size) throw new Error('O arquivo da capa está vazio.');
+    if (d.capa.size > 5 * 1024 * 1024) throw new Error('Escolha uma imagem de até 5 MB.');
+    if (window.LINEUP_CONFIG.DEMO) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(d.capa.type)) {
+        throw new Error('Escolha um arquivo JPG, PNG ou WebP.');
+      }
+      dados.bannerUrl = await new Promise((resolve, reject) => {
+        const leitor = new FileReader();
+        leitor.onload = () => resolve(leitor.result);
+        leitor.onerror = () => reject(new Error('Não foi possível abrir o arquivo da capa.'));
+        leitor.readAsDataURL(d.capa);
+      });
+      return dados;
+    }
+    const multipart = new FormData();
+    multipart.append('dados', JSON.stringify(dados));
+    multipart.append('capa', d.capa);
+    return multipart;
+  }
+  if (form.elements.bannerUrl.dataset.alterado) {
+    const link = d.bannerUrl.trim();
+    if (link && !LU.urlCapa(link)) throw new Error('Informe um link HTTP ou HTTPS válido para a capa.');
+    dados.bannerUrl = link || null;
+  }
   return dados;
 }
 
@@ -99,13 +180,15 @@ LU.pages.eventoForm = (el) => {
   </section>`;
 
   const form = el.querySelector('form');
+  const liberarPrevia = configurarCapa(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const caixa = form.querySelector('.form-erro');
     caixa.innerHTML = '';
     try {
-      const dados = lerFormEvento(form);
-      const evento = await LU.carregando(form.querySelector('[type=submit]'), () => LU.api.criarEvento(dados));
+      const evento = await LU.carregando(form.querySelector('[type=submit]'), async () =>
+        LU.api.criarEvento(await lerFormEvento(form)));
+      liberarPrevia();
       LU.toast('Evento criado!');
       location.hash = `#/painel/evento/${evento.id}/lotes`;
     } catch (erro) {
@@ -168,13 +251,15 @@ const ABAS_RENDER = {
   async geral(area, evento, recarregar) {
     area.innerHTML = `<div class="block">${formEvento(evento)}</div>`;
     const form = area.querySelector('form');
+    const liberarPrevia = configurarCapa(form);
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const caixa = form.querySelector('.form-erro');
       caixa.innerHTML = '';
       try {
-        const dados = lerFormEvento(form);
-        await LU.carregando(form.querySelector('[type=submit]'), () => LU.api.atualizarEvento(evento.id, dados));
+        await LU.carregando(form.querySelector('[type=submit]'), async () =>
+          LU.api.atualizarEvento(evento.id, await lerFormEvento(form)));
+        liberarPrevia();
         LU.toast('Alterações salvas.');
         recarregar();
       } catch (erro) {

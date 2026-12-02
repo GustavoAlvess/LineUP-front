@@ -12,7 +12,8 @@ LU.api = {
     const { API_URL, DEMO } = window.LINEUP_CONFIG;
     if (DEMO) return LU.mock.handle(metodo, caminho, corpo, LU.auth.usuario());
 
-    const headers = { 'Content-Type': 'application/json' };
+    const multipart = corpo instanceof FormData;
+    const headers = multipart ? {} : { 'Content-Type': 'application/json' };
     const token = LU.auth.token();
     if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -21,7 +22,7 @@ LU.api = {
       resposta = await fetch(API_URL + caminho, {
         method: metodo,
         headers,
-        body: corpo === undefined ? undefined : JSON.stringify(corpo),
+        body: corpo === undefined || multipart ? corpo : JSON.stringify(corpo),
       });
     } catch {
       throw new ApiError(0, `Não foi possível conectar à API (${API_URL}). Verifique se o backend está rodando.`);

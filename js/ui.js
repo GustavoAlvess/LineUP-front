@@ -45,10 +45,26 @@ LU.badge = (mapa, status) => {
   return `<span class="badge badge-${s.cls}">${LU.esc(s.label)}</span>`;
 };
 
-// Cor de capa gerada a partir do id, para eventos sem banner
+LU.urlCapa = (valor) => {
+  if (!valor) return '';
+  if (/^\/eventos\/capas\/[0-9a-f-]{36}$/.test(valor)) {
+    return window.LINEUP_CONFIG.API_URL.replace(/\/$/, '') + valor;
+  }
+  if (window.LINEUP_CONFIG.DEMO && /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(valor)) {
+    return valor;
+  }
+  try {
+    const url = new URL(valor);
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch { /* Sem capa válida */ }
+  return '';
+};
+
+// Cor de capa gerada a partir do id, para eventos sem imagem
 LU.capa = (evento) => {
-  if (evento.bannerUrl) {
-    return `background-image:url('${LU.esc(evento.bannerUrl)}')`;
+  const url = LU.urlCapa(evento.bannerUrl);
+  if (url) {
+    return `background-image:url(${LU.esc(JSON.stringify(url))})`;
   }
   let h = 0;
   for (const c of String(evento.id || evento.titulo)) h = (h * 31 + c.charCodeAt(0)) % 360;

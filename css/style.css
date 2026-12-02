@@ -259,6 +259,11 @@ h3 { font-size: 1.1rem; font-weight: 700; }
 input[type="datetime-local"] { color-scheme: dark; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .form-grid .field { margin-bottom: 1rem; }
+.event-cover-field { min-width: 0; margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.event-cover-field legend { padding: 0 .4rem; font-weight: 700; }
+.event-cover-preview { width: min(100%, 30rem); aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
+.event-cover-field [data-capa-erro]:empty { display: none; }
+.event-cover-field [data-remover-capa] { margin-top: .75rem; }
 .span-2 { grid-column: span 2; }
 .form-actions { display: flex; justify-content: space-between; gap: 1rem; margin-top: .5rem; }
 
